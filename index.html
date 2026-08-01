@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUSTER — unattended training-readiness operations (simulated demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230e1316'/%3E%3Crect x='2' y='2' width='12' height='3' fill='%235cc8e8'/%3E%3Crect x='2' y='7' width='9' height='3' fill='%235cc8e8'/%3E%3Crect x='2' y='12' width='6' height='3' fill='%235cc8e8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --surface:#0e1316; --panel:#141c21; --panel2:#1a242b; --line:#22303a;
+    --ink:#e9eef2; --muted:#8b99a3; --faint:#5a6a75;
+    --cy:#5cc8e8; --ok:#3fae6a; --warn:#d99b2e; --crit:#d64550;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--surface); color:var(--ink);
+       font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace; font-size:13px;
+       display:flex; flex-direction:column; height:100vh;
+       border-top:2px solid var(--cy)}
+  header{display:flex; align-items:baseline; gap:14px; padding:10px 16px 8px;
+         border-bottom:1px solid var(--line)}
+  .wordmark{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:700; font-size:24px;
+            letter-spacing:.18em}
+  .wordmark span{color:var(--cy)}
+  .sub{color:var(--muted); font-size:11px; letter-spacing:.06em}
+  .spacer{flex:1}
+  #clock{font-size:13px; color:var(--ink)} #clock b{color:var(--cy)}
+  .simtag{font-size:10px; letter-spacing:.12em; color:var(--surface); background:var(--cy);
+          padding:2px 7px; font-weight:600}
+  .tiles{display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line);
+         border-bottom:1px solid var(--line)}
+  .tile{background:var(--panel); padding:9px 16px 11px; animation:rise .5s ease both}
+  .tile:nth-child(2){animation-delay:.08s} .tile:nth-child(3){animation-delay:.16s}
+  .tile:nth-child(4){animation-delay:.24s}
+  @keyframes rise{from{opacity:0; transform:translateY(6px)} to{opacity:1}}
+  .tile .label{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:600; font-size:12px;
+               letter-spacing:.14em; color:var(--muted); text-transform:uppercase}
+  .tile .value{font-size:28px; font-weight:600; margin-top:3px; font-variant-numeric:tabular-nums}
+  .tile .foot{font-size:10.5px; color:var(--faint); margin-top:1px}
+  main{flex:1; display:grid; grid-template-columns:310px 1fr; min-height:0}
+  .unit{border-right:1px solid var(--line); overflow-y:auto; background:var(--panel)}
+  .unit h2, .feedcol h2{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:600;
+      font-size:13px; letter-spacing:.16em; color:var(--muted); text-transform:uppercase;
+      padding:9px 14px 7px; border-bottom:1px solid var(--line);
+      position:sticky; top:0; background:var(--panel); z-index:2}
+  .sq{padding:10px 14px; border-bottom:1px solid var(--line)}
+  .sq .name{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:700; font-size:15px;
+            letter-spacing:.1em; display:flex; justify-content:space-between}
+  .sq .name .phase{color:var(--muted); font-weight:500; font-size:12px}
+  .sq .row{display:flex; justify-content:space-between; font-size:11.5px; margin-top:4px;
+           color:var(--muted)}
+  .sq .row b{color:var(--ink); font-weight:500}
+  .readybar{height:4px; background:var(--panel2); margin-top:6px}
+  .readybar i{display:block; height:100%; background:var(--ok)}
+  .feedcol{display:flex; flex-direction:column; min-height:0; background:var(--surface)}
+  #esc{border-bottom:1px solid var(--line)}
+  .escitem{background:#241d10; border-left:3px solid var(--warn); margin:8px 12px; padding:9px 12px}
+  .escitem.t1{background:#2a1416; border-left-color:var(--crit)}
+  .escitem.t3{background:#12222b; border-left-color:var(--cy)}
+  .escitem .k{color:var(--warn); font-weight:600; letter-spacing:.08em; font-size:11px}
+  .escitem.t1 .k{color:var(--crit)} .escitem.t3 .k{color:var(--cy)}
+  .escitem .outreach{color:var(--ink); font-size:11.5px; border-top:1px dashed var(--line);
+      margin-top:5px; padding-top:5px}
+  .escitem .outreach b{color:var(--warn); font-weight:600}
+  .escitem.t1 .outreach b{color:var(--crit)} .escitem.t3 .outreach b{color:var(--cy)}
+  .escitem p{margin:4px 0; font-size:12.5px; line-height:1.45}
+  .escitem .rec{color:var(--muted)}
+  .escitem .await{color:var(--faint); font-size:11px}
+  .escitem button{font-family:inherit; font-size:11.5px; letter-spacing:.06em; cursor:pointer;
+      background:var(--cy); color:var(--surface); border:0; padding:5px 14px; font-weight:600;
+      margin:4px 8px 2px 0}
+  .escitem button.hold{background:transparent; color:var(--muted); border:1px solid var(--line)}
+  #feed{flex:1; overflow-y:auto; padding:6px 0}
+  .tabbar{display:flex; border-bottom:1px solid var(--line); position:sticky; top:0;
+          background:var(--panel); z-index:2}
+  .tabbar button{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:600; font-size:13px;
+      letter-spacing:.16em; text-transform:uppercase; color:var(--muted); background:none;
+      border:0; padding:9px 14px 7px; cursor:pointer}
+  .tabbar button.on{color:var(--ink); box-shadow:inset 0 -2px 0 var(--cy)}
+  #story,#brief{flex:1; overflow-y:auto; padding:4px 0 12px; display:none}
+  .day{padding:2px 16px 6px}
+  .day h3{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:700; font-size:13px;
+      letter-spacing:.16em; color:var(--cy); margin:10px 0 3px}
+  .day p{font-size:12.5px; line-height:1.55; margin:2px 0}
+  .day p.h{color:var(--ok)}
+  #brief .memo{padding:12px 18px; max-width:720px}
+  #brief h3{font-family:'Barlow Condensed',Arial,sans-serif; font-weight:700; font-size:14px;
+      letter-spacing:.16em; color:var(--cy); margin:10px 0 4px}
+  #brief p{font-size:12.5px; line-height:1.6; margin:6px 0}
+  #brief p b{color:var(--ink); font-weight:600}
+  #brief p.sig{color:var(--faint); border-top:1px dashed var(--line); padding-top:8px; margin-top:12px}
+  .ev{padding:7px 16px; border-bottom:1px solid #18232b; line-height:1.5; font-size:12.5px}
+  .ev .t{color:var(--faint)}
+  .ev .who{color:var(--ink); font-weight:600}
+  .ev .kind{font-weight:600; letter-spacing:.06em}
+  .ev .kind.decay{color:var(--warn)} .ev .kind.cert{color:#6aa5e0}
+  .ev .kind.sched{color:#c98adb} .ev .kind.memory{color:#4ec9b0}
+  .ev .kind.inbound{color:var(--cy)} .ev .kind.records{color:#9fb4c9}
+  .ev .kind.techorder{color:#e0906a}
+  .ev .kind.human{color:var(--ok)} .ev .kind.escal{color:var(--crit)}
+  .ev .act{color:var(--muted)}
+  .ev .auto{color:var(--ok); font-size:11px}
+  footer{border-top:1px solid var(--line); padding:6px 16px; font-size:10.5px; color:var(--faint);
+         display:flex; gap:8px; flex-wrap:wrap}
+  footer a{color:var(--muted)}
+  @media (max-width:860px){ main{grid-template-columns:1fr} .unit{display:none}
+    .tiles{grid-template-columns:repeat(2,1fr)} }
+</style>
+
+<header>
+  <div class="wordmark">MUS<span>TER</span></div>
+  <div class="sub">AI-native readiness operations for squadron-scale training · runs above the AI instructor in Schemata virtual environments</div>
+  <div class="simtag">SIMULATED DEMO</div>
+  <div class="spacer"></div>
+  <div id="clock">CYCLE DAY <b id="cday">47</b> · <span id="ctime">09:00</span>L</div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><div class="label">Unit readiness</div>
+    <div class="value" id="s-ready">91%</div><div class="foot">mission-ready across 246 personnel</div></div>
+  <div class="tile"><div class="label">Actions this cycle</div>
+    <div class="value" id="s-events">0</div><div class="foot">scheduled · verified · recorded</div></div>
+  <div class="tile"><div class="label">Escalated to human</div>
+    <div class="value" id="s-esc">0</div><div class="foot">decisions only a person should make</div></div>
+  <div class="tile"><div class="label">Human admin time</div>
+    <div class="value" id="s-mins">0<span style="font-size:15px"> min</span></div>
+    <div class="foot">vs ~300 h of by-hand tracking per cycle</div></div>
+</div>
+
+<main>
+  <div class="unit">
+    <h2>Unit — 3 squadrons · 246 personnel</h2>
+    <div id="sqs"></div>
+  </div>
+  <div class="feedcol">
+    <div id="esc"></div>
+    <div class="tabbar">
+      <button id="tab-feed" class="on">Agent decision feed</button>
+      <button id="tab-brief">Commander's debrief</button>
+      <button id="tab-story">Cycle story · plain English</button>
+    </div>
+    <div id="feed"></div>
+    <div id="brief"></div>
+    <div id="story"></div>
+  </div>
+</main>
+
+<footer>
+  <span>SIMULATED — fictional unit, no real personnel or unit data.</span>
+  <span>Built in a day by Dan Brown for Schemata.</span>
+  <span>Same architecture as <a href="https://danbrown-coder.github.io/longwatch/">LONGWATCH</a>, my AI-Native MSP, and the Alven.ai agent tasks.</span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const rnd = (a,b) => Math.round(a + Math.random()*(b-a));
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+// ---- cycle clock: 1 hour ≈ 2.2 s real ----
+let ch = 47*24 + 9; // start day 47, 09:00L
+setInterval(() => { ch++; $('cday').textContent = Math.floor(ch/24);
+  $('ctime').textContent = String(ch%24).padStart(2,'0') + ':00'; }, 2200);
+const stamp = () => `D${String(Math.floor(ch/24)).padStart(2,'0')} ${String(ch%24).padStart(2,'0')}:${String(rnd(0,59)).padStart(2,'0')}L`;
+
+// ---- unit roster ----
+const sqs = [
+  {id:'SQ-01', role:'AIRCRAFT MAINT', ppl:92, ready:94, exp:11, gap:'hydraulic contamination control'},
+  {id:'SQ-02', role:'FUELS / LRS',    ppl:76, ready:89, exp:17, gap:'R-11 hot-refuel sequence'},
+  {id:'SQ-03', role:'AERIAL PORT',    ppl:78, ready:82, exp:9,  gap:'Tunner 60K emergency-stop drill'},
+];
+const NAMES = ['SSgt Alvarez','A1C Reed','TSgt Okafor','SrA Park','SSgt Nguyen',
+               'Amn Castillo','TSgt Boyd','SrA Whitfield','A1C Duarte','SSgt Kim'];
+const BAYS  = ['C-17 MLG brake-assembly bay','R-11 refueler bay','Tunner 60K loader bay',
+               'hydraulic test-stand bay','LOX cart bay','aircraft jack bay'];
+function phase(){ const h = ch%24; return (h>=6 && h<=17) ? '● on duty' : '○ off-shift'; }
+function drawUnit(){
+  $('sqs').innerHTML = sqs.map(s => `
+    <div class="sq">
+      <div class="name">${s.id} <span class="phase">${phase()}</span></div>
+      <div class="row"><span>${s.role.toLowerCase()}</span><b>${s.ppl} personnel</b></div>
+      <div class="row"><span>mission-ready</span><b>${s.ready}%</b></div>
+      <div class="row"><span>certs expiring ≤30d</span><b>${s.exp} · all scheduled</b></div>
+      <div class="row"><span>top gap</span><b style="font-size:10.5px">${s.gap}</b></div>
+      <div class="readybar"><i style="width:${s.ready}%; background:${s.ready<75?'var(--crit)':s.ready<86?'var(--warn)':'var(--ok)'}"></i></div>
+    </div>`).join('');
+  const avg = Math.round(sqs.reduce((t,s)=>t+s.ready*s.ppl,0)/sqs.reduce((t,s)=>t+s.ppl,0));
+  $('s-ready').textContent = avg + '%';
+}
+setInterval(() => { // slow readiness drift, gently upward
+  for(const s of sqs){ s.ready = Math.max(70, Math.min(98, s.ready + pick([0,0,0,1,-1,1])));
+    s.exp = Math.max(3, Math.min(24, s.exp + pick([0,0,0,1,-1]))); }
+  drawUnit();
+}, 6600);
+drawUnit();
+
+// ---- event library: [kind, detect, action, plain] ----
+const EVENTS = [
+  ['decay', () => `${pick(NAMES)} — no reps on ${pick(['brake-assembly','hot-refuel','emergency-stop','jacking'])} module in ${rnd(45,70)} days; proficiency model predicts below-standard in ~${rnd(1,3)} wk`,
+            () => `booked ${pick([25,40])}-min refresher in the ${pick(BAYS)}, off-shift slot. Skill memory: weakest on step ${rnd(4,11)} — session opens there.`,
+            () => `The agent noticed a maintainer getting rusty and booked a refresher before it ever showed on the flight line.`],
+  ['decay', () => `night-shift crew trailing day shift ${rnd(14,26)}% on ${pick(['loader','jacking','LOX handling'])} reps`,
+            () => `off-shift virtual-bay time doubled for 2 weeks; parity forecast in ${rnd(8,13)} days.`,
+            () => `Night shift was falling behind day shift; the agent quietly doubled their practice time until they caught up.`],
+  ['cert',  () => `${pick(NAMES)} — ${pick(['hot-refuel','60K loader','contamination-control','LOX handling'])} cert expires in ${rnd(9,21)} days`,
+            () => `recert auto-booked before ${pick(['Tuesday','Thursday','Friday'])} shift; supervisor notified; instructor analytics attached to the record.`,
+            () => `A certification was about to quietly lapse; the agent booked the recert weeks early.`],
+  ['sched', () => `virtual-bay conflict — ${rnd(4,8)} sessions collide with the Wing exercise window`,
+            () => `rebalanced to off-shift slots; zero sessions lost; affected trainees pinged on duty phones.`,
+            () => `A scheduling pile-up threatened a week of training; the agent reshuffled it before anyone noticed.`],
+  ['memory',() => `session insight — ${pick(NAMES)} fast on teardown, slow on lockout/tagout across ${rnd(2,4)} sessions`,
+            () => `written to skill memory; next session weights LOTO reps ×2, skips what's already mastered.`,
+            () => `The agent learned exactly which step one maintainer struggles with; their next session starts right there.`],
+  ['inbound',() => `secure message · squadron training lead (scope: reassign) — pull ${rnd(3,6)} maintainers forward for deployment prep`,
+            () => `sender signature + permission scope verified; schedule rebuilt; surge plans issued.`,
+            () => `A training lead sent a signed request to fast-track a few people; the agent verified them and rebuilt the schedule.`],
+  ['inbound',() => `email from unrecognized sender requests certification sign-off for two names`,
+            () => `REJECTED — signature check failed, sender not in permission registry. Reported to security; records untouched.`,
+            () => `Someone off the permission list emailed asking to mark two people certified. The agent refused and reported it.`],
+  ['records',() => `session complete — ${pick(NAMES)}, ${pick(['emergency-stop drill','hot-refuel sequence','brake teardown','jacking procedure'])}, ${rnd(1,3)} steps below standard`,
+            () => `record signed exactly as performed; missed steps logged, remediation booked. It never signs off work not done.`,
+            () => `A trainee missed a couple of steps; the record says exactly that, and a fix-it session is already booked.`],
+  ['techorder',() => `tech-order revision detected — ${pick(['hot-refuel sequence step 9','jacking procedure step 4','loader interlock check'])} changed`,
+            () => `module flagged to Schemata content pipeline; ${rnd(18,40)} affected certs queued for a ${rnd(9,15)}-min delta-refresher.`,
+            () => `The real manual changed; the agent flagged the training module and queued everyone for a short update.`],
+  ['sched', () => `tasking preview — 72-hr readiness check requested by wing HQ`,
+            () => `roster cross-checked: all personnel current or scheduled; commander's report drafted in ${rnd(30,55)} s.`,
+            () => `Headquarters asked how ready a squadron was; the agent answered in under a minute, with receipts.`],
+];
+const ESCALATIONS = [
+  {tier:3, name:'ROUTINE',
+   what: function(){ this.n = rnd(18,26);
+     return `recert wave (${this.n} sessions) collides with exercise week`; },
+   rec:  function(){ return `shift all ${this.n} sessions to off-shift slots across ${rnd(5,8)} days; zero readiness impact.`; },
+   outreach: () => `secure message → <b>training NCO</b> · no time pressure, schedule holds`,
+   plain: () => `A pile of recerts clashed with exercise week. The agent messaged the training NCO with a fix and held the schedule.`},
+  {tier:2, name:'URGENT', sq:'SQ-02',
+   what: () => `deployment tasking in ${rnd(10,16)} days — ${rnd(6,11)} maintainers short on hot-refuel cert`,
+   rec:  () => `surge schedule drafted: all recerts complete in ${rnd(5,8)} days using off-shift bays. Needs lead sign-off.`,
+   outreach: () => `encrypted email + secure message → <b>squadron training lead</b> · unanswered ${rnd(10,20)} min → phone`,
+   plain: () => `A deployment order exposed missing certifications. The agent drafted the catch-up plan and chased the training lead for sign-off.`},
+  {tier:1, name:'CRITICAL', act:true,
+   what: () => `${rnd(3,4)} trainees failed the same safety-critical step this week — module ${rnd(9,17)} may have drifted from the real equipment`,
+   rec:  () => `pulling the module from rotation now; interim procedure card issued; SME review session requested.`,
+   outreach: () => `phoning <b>the SME who owns the procedure</b> DIRECT · safety office + chain notified in parallel (encrypted email)`,
+   plain: () => `Three people missed the same safety step — the training itself looked wrong. The agent pulled the module at once, phoned the expert, and told the chain.`},
+];
+
+// ---- counters ----
+let nEvents = 0, nEsc = 0, humanMin = 0;
+function tiles(){
+  $('s-events').textContent = nEvents;
+  $('s-esc').textContent = nEsc;
+  $('s-mins').innerHTML = humanMin + '<span style="font-size:15px"> min</span>';
+}
+
+// ---- feed ----
+function feedItem(html){
+  const d = document.createElement('div'); d.className = 'ev'; d.innerHTML = html;
+  $('feed').prepend(d);
+  while($('feed').children.length > 60) $('feed').lastChild.remove();
+}
+
+// ---- plain-english cycle story ----
+const story = new Map();
+[[1,'Muster ingested the unit roster: 246 people, 3 squadrons, 40 certification tracks mapped to 12 Schemata virtual bays.'],
+ [2,'Skill memory initialized from two cycles of session records. It knows who is sharp, who is rusty, and on exactly which step.'],
+ [5,'First full schedule published. Every cert expiring this cycle already has a booked seat, most in off-shift slots.'],
+ [12,'A tech-order change rippled through: one module flagged stale, 31 people queued for a 12-minute delta-refresher.'],
+ [19,'Quiet week. Dozens of refreshers ran while the flight line slept; the schedule never touched the duty day.'],
+ [26,'Deployment warning order for SQ-02. The agent found 9 certs short, drafted a surge plan; a human approved it by secure message.'],
+ [33,'Someone off the permission list emailed asking for a cert sign-off. Refused, reported, records untouched.'],
+ [40,'Week-6 debrief went out: readiness up 3 points, two skill gaps closed, one module rewritten after trainees kept missing the same step.'],
+ [45,'Wing exercise week. The agent moved 22 sessions to nights before anyone had to ask.'],
+].forEach(([d,t]) => story.set(d, [t]));
+function addStory(text, human){
+  const d = Math.floor(ch/24);
+  if(!story.has(d)) story.set(d, []);
+  story.get(d).push((human ? 'H|' : '') + text);
+  if($('story').style.display === 'block') renderStory();
+}
+function renderStory(){
+  $('story').innerHTML = [...story.entries()].map(([d, lines]) =>
+    `<div class="day"><h3>DAY ${d}</h3>` + lines.map(l =>
+      l.startsWith('H|') ? `<p class="h">${l.slice(2)}</p>` : `<p>${l}</p>`).join('') + `</div>`).join('');
+  $('story').scrollTop = $('story').scrollHeight;
+}
+
+// ---- commander's debrief, auto-written from live state ----
+function renderBrief(){
+  const avg = $('s-ready').textContent;
+  $('brief').innerHTML = `<div class="memo">
+    <h3>CYCLE 26-3 · WEEK 7 — READINESS DEBRIEF (auto-written by the agent)</h3>
+    <p>TO: wing training officer · CC: squadron training leads</p>
+    <p><b>READINESS:</b> ${avg} mission-ready across 246 personnel — up 3 points since cycle start.
+       ${sqs.map(s => `${s.id} ${s.ready}%`).join(' · ')}.</p>
+    <p><b>EXPIRING ≤30 DAYS:</b> ${sqs.reduce((t,s)=>t+s.exp,0)} certifications · all scheduled · 0 uncovered.</p>
+    <p><b>TOP GAPS:</b> ${sqs.map(s => `${s.gap} (${s.id})`).join('; ')}.</p>
+    <p><b>WHAT CHANGES NEXT CYCLE:</b> lockout/tagout reps weighted ×2 for 14 maintainers;
+       night-shift bay time stays doubled until parity; module 14 returns to rotation after SME review.</p>
+    <p><b>HUMAN TIME THIS CYCLE:</b> ${humanMin} min. Decision log: ${nEvents} entries — every
+       record signed exactly as performed.</p>
+    <p class="sig">— MUSTER agent · full decision log attached · next debrief auto-sends end of week 8</p>
+  </div>`;
+}
+
+// ---- tabs ----
+const TABS = {feed:'tab-feed', brief:'tab-brief', story:'tab-story'};
+function show(which){
+  for(const [pane, btn] of Object.entries(TABS)){
+    $(pane).style.display = (pane === which) ? 'block' : 'none';
+    $(btn).classList.toggle('on', pane === which);
+  }
+  if(which === 'story') renderStory();
+  if(which === 'brief') renderBrief();
+}
+$('tab-feed').onclick  = () => show('feed');
+$('tab-brief').onclick = () => show('brief');
+$('tab-story').onclick = () => show('story');
+
+function autoEvent(){
+  const [kind, detect, action, plain] = pick(EVENTS);
+  const sq = pick(sqs);
+  nEvents++; tiles();
+  feedItem(`<span class="t">${stamp()}</span> <span class="who">${sq.id}</span> ` +
+    `<span class="kind ${kind}">${kind === 'techorder' ? 'TECH ORDER' : kind.toUpperCase()}</span> — ${detect()}<br>` +
+    `<span class="act">→ agent: ${action()}</span> <span class="auto">AUTO · ${rnd(3,14)} s</span>`);
+  addStory(plain());
+}
+function escalate(){
+  const e = pick(ESCALATIONS), sq = e.sq ? sqs.find(s => s.id === e.sq) : pick(sqs);
+  const what = e.what(), rec = e.rec(), out = e.outreach();
+  nEvents++; nEsc++; tiles();
+  feedItem(`<span class="t">${stamp()}</span> <span class="who">${sq.id}</span> ` +
+    `<span class="kind escal">ESCALATED T${e.tier}</span> — ${what}<br>` +
+    `<span class="act">→ outreach: ${out}</span>`);
+  addStory(e.plain());
+  const d = document.createElement('div'); d.className = 'escitem t' + e.tier;
+  const t0 = Date.now();
+  const btns = e.act
+    ? `<button>Confirm</button><button class="hold">Override</button> <span class="await"></span>`
+    : `<button>Approve</button><button class="hold">Hold</button> <span class="await"></span>`;
+  d.innerHTML = `<span class="k">TIER ${e.tier} · ${e.name} — ${sq.id}</span><p>${what}</p>` +
+    `<p class="rec">agent recommendation: ${rec}</p>` +
+    `<p class="outreach">${out}</p>` + btns;
+  const await_ = d.querySelector('.await');
+  let iv;
+  const done = (kind, txt, tale) => { clearInterval(iv); d.remove(); tiles();
+    feedItem(`<span class="t">${stamp()}</span> <span class="who">${sq.id}</span> ` +
+      `<span class="kind human">${kind}</span> — <span class="act">${txt}</span>`);
+    addStory(tale, true); };
+  if(e.act){ // critical: agent already acting; approval is optional
+    iv = setInterval(() => {
+      const sec = Math.round((Date.now()-t0)/1000);
+      await_.textContent = `agent acting now — override window ${Math.max(0, 30-sec)} s`;
+      if(sec >= 30) done('NO OVERRIDE', 'action stands: ' + rec + ' Chain notified with full log.',
+        'No override came; the safety action stood and the chain of command got the full log.');
+    }, 1000);
+  } else {
+    iv = setInterval(() => { await_.textContent =
+      'awaiting human ' + Math.round((Date.now()-t0)/1000) + ' s — schedule holds safe'; }, 1000);
+  }
+  d.querySelector('button').onclick = () => { humanMin += 1;
+    done(e.act ? 'HUMAN CONFIRMED' : 'HUMAN APPROVED', 'executing: ' + rec,
+      e.act ? 'A human confirmed the safety action.' : 'A human approved the plan; the agent carried it out.'); };
+  d.querySelector('.hold').onclick = () => { humanMin += 1;
+    done(e.act ? 'HUMAN OVERRIDE' : 'HUMAN HELD',
+      e.act ? 'agent standing down; module restored, SME review expedited with human constraint.'
+            : 'agent holds current schedule, will re-present with updated forecast.',
+      e.act ? 'A human overrode the agent; it stood down and fast-tracked the expert review instead.'
+            : 'A human said wait; the schedule held while the agent re-planned.'); };
+  $('esc').append(d);
+}
+
+// ---- pacing: steady auto events, occasional escalation ----
+setTimeout(function loop(){ autoEvent(); setTimeout(loop, rnd(2800,5200)); }, 600);
+setTimeout(function eloop(){ escalate(); setTimeout(eloop, rnd(38000,70000)); }, 9000);
+</script>
+</html>
